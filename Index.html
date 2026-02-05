@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Castafari 2026 — Schedule Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8f9fb;
+    --surface2: #f0f2f5;
+    --border: #d8dde6;
+    --text: #1a2332;
+    --text-dim: #5c6a7e;
+    --accent: #0874b8;
+    --accent-glow: rgba(8,116,184,0.1);
+    --main: #0874b8;
+    --ballroom: #7040c4;
+    --workshop1: #c07a00;
+    --workshop2: #0a8a5e;
+    --baitrig: #c42b2b;
+    --lunch: #6b7280;
+    --raffle: #c4388a;
+    --tag-main: rgba(8,116,184,0.08);
+    --tag-ballroom: rgba(112,64,196,0.08);
+    --tag-workshop1: rgba(192,122,0,0.08);
+    --tag-workshop2: rgba(10,138,94,0.08);
+    --tag-baitrig: rgba(196,43,43,0.08);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .hero {
+    text-align: center;
+    padding: 48px 24px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -80px; left: 50%; transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(8,116,184,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero h1 {
+    font-size: 3rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #1a2332 30%, #0874b8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero .sub {
+    font-size: 1.1rem;
+    color: var(--text-dim);
+    margin-top: 6px;
+    font-weight: 400;
+  }
+  .hero .dates {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 8px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 24px;
+    margin-bottom: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+  }
+
+  /* Day tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 24px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg);
+    padding-top: 12px;
+  }
+  .tab {
+    padding: 10px 28px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .tab:hover { border-color: var(--accent); color: var(--text); }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    box-shadow: 0 4px 20px rgba(8,116,184,0.25);
+  }
+
+  /* Grid container */
+  .day-panel { display: none; padding: 0 16px 60px; }
+  .day-panel.active { display: block; }
+
+  .schedule-grid {
+    display: grid;
+    gap: 0;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  /* Header row */
+  .grid-header {
+    display: contents;
+  }
+  .col-header {
+    padding: 14px 12px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    text-align: center;
+    border-bottom: 2px solid var(--border);
+    background: var(--surface2);
+  }
+  .col-header.time-col {
+    text-align: right;
+    padding-right: 16px;
+    color: var(--text-dim);
+  }
+  .col-header.main-col { color: var(--main); }
+  .col-header.ball-col { color: var(--ballroom); }
+  .col-header.ws1-col { color: var(--workshop1); }
+  .col-header.ws2-col { color: var(--workshop2); }
+  .col-header.bait-col { color: var(--baitrig); }
+
+  /* Time rows */
+  .grid-row {
+    display: contents;
+  }
+  .cell {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .cell:last-child { border-right: none; }
+  .cell.time-cell {
+    justify-content: flex-start;
+    padding-top: 14px;
+    align-items: flex-end;
+    padding-right: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--text-dim);
+    background: var(--surface2);
+    min-height: auto;
+  }
+
+  /* Session cards */
+  .session {
+    border-radius: 8px;
+    padding: 10px 12px;
+    flex: 1;
+    position: relative;
+    cursor: default;
+    transition: transform 0.15s, box-shadow 0.15s;
+    overflow: hidden;
+  }
+  .session:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+  }
+  .session .title {
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-bottom: 4px;
+  }
+  .session .speaker {
+    font-size: 0.85rem;
+    font-weight: 500;
+    opacity: 0.75;
+    margin-bottom: 5px;
+  }
+  .session .desc {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    opacity: 0.65;
+  }
+  .session .new-tag {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(0,0,0,0.08);
+    color: #1a2332;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .session .time-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    opacity: 0.5;
+    margin-bottom: 4px;
+  }
+
+  /* Track colors */
+  .s-main { background: var(--tag-main); border-left: 3px solid var(--main); }
+  .s-main .title { color: var(--main); }
+  .s-ball { background: var(--tag-ballroom); border-left: 3px solid var(--ballroom); }
+  .s-ball .title { color: var(--ballroom); }
+  .s-ws1 { background: var(--tag-workshop1); border-left: 3px solid var(--workshop1); }
+  .s-ws1 .title { color: var(--workshop1); }
+  .s-ws2 { background: var(--tag-workshop2); border-left: 3px solid var(--workshop2); }
+  .s-ws2 .title { color: var(--workshop2); }
+  .s-bait { background: var(--tag-baitrig); border-left: 3px solid var(--baitrig); }
+  .s-bait .title { color: var(--baitrig); }
+
+  /* Lunch/raffle row */
+  .event-row {
+    padding: 10px 16px;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .event-lunch {
+    background: linear-gradient(90deg, rgba(107,114,128,0.1), rgba(107,114,128,0.05));
+    color: #4b5563;
+  }
+  .event-raffle {
+    background: linear-gradient(90deg, rgba(196,56,138,0.08), rgba(196,56,138,0.03));
+    color: var(--raffle);
+  }
+
+  .empty-cell {
+    background: rgba(0,0,0,0.02);
+  }
+
+  .expand-hint {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 4px;
+    opacity: 0.5;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .schedule-grid { font-size: 0.85rem; }
+    .col-header { font-size: 0.75rem; padding: 10px 6px; }
+    .cell { padding: 6px; min-height: 60px; }
+    .session { padding: 8px; }
+    .session .title { font-size: 0.88rem; }
+    .session .speaker { font-size: 0.78rem; }
+    .hero h1 { font-size: 2rem; }
+  }
+
+  @media (max-width: 650px) {
+    .schedule-grid {
+      display: flex;
+      flex-direction: column;
+    }
+    .grid-header { display: none !important; }
+    .grid-row { display: flex; flex-direction: column; }
+    .cell { border-right: none; }
+    .cell.time-cell {
+      align-items: flex-start;
+      padding: 12px 14px 4px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-height: auto;
+    }
+    .session .track-label {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      opacity: 0.7;
+    }
+    .col-header { display: none; }
+    .empty-cell { display: none; }
+  }
+
+  @media (min-width: 651px) {
+    .session .track-label { display: none; }
+  }
+
+  /* Click to expand */
+  .session { cursor: default; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>Castafari 2026</h1>
+  <div class="sub">Offshore Fishing Seminar — Newton Marriott, MA</div>
+  <div class="dates">📅 SAT FEB 28 &amp; SUN MAR 1</div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--main)"></div>Main Room</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--ballroom)"></div>Ballroom 2</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--workshop1)"></div>Workshop 1</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--workshop2)"></div>Workshop 2</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--baitrig)"></div>Bait Rigging</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchDay('sat')">Saturday Feb 28</button>
+  <button class="tab" onclick="switchDay('sun')">Sunday Mar 1</button>
+</div>
+
+<!-- ======================== SATURDAY ======================== -->
+<div class="day-panel active" id="panel-sat">
+<div class="schedule-grid" style="grid-template-columns: 110px 1fr 1fr 1fr 1fr 1fr;">
+
+  <div class="grid-header">
+    <div class="col-header time-col">Time</div>
+    <div class="col-header main-col">Main Room</div>
+    <div class="col-header ball-col">Ballroom 2</div>
+    <div class="col-header ws1-col">Workshop 1</div>
+    <div class="col-header ws2-col">Workshop 2</div>
+    <div class="col-header bait-col">Bait Rigging</div>
+  </div>
+
+  <!-- 11:30 -->
+  <div class="grid-row">
+    <div class="cell time-cell">11:30a</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">11:30 – 12:00</div>
+        <div class="title">Opening Introduction & Announcements</div>
+      </div>
+    </div>
+    <div class="cell empty-cell"></div>
+    <div class="cell empty-cell"></div>
+    <div class="cell empty-cell"></div>
+    <div class="cell empty-cell"></div>
+  </div>
+
+  <!-- 12:00 -->
+  <div class="grid-row">
+    <div class="cell time-cell">12:00p</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">12:00 – 1:00</div>
+        <div class="title">Tales From The Drift <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Kevin Albohn</div>
+        <div class="desc">How & when to get on the drift in the bluewater — chunks, soft-tails, poppers & metal. Great for all levels.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">12:00 – 1:00</div>
+        <div class="title">Whitey's In The Backyard <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. John Galvin</div>
+        <div class="desc">Close-to-shore white marlin fishery south of Nantucket & Martha's Vineyard. Casting live bait & artificials.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">12:00 – 1:00</div>
+        <div class="title">Fishamajig Workshop <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Matt Perachio & Jorge Polo</div>
+        <div class="desc">Types of jigs & soft baits — how to rig and fish them (streakers, casting, slow pitch, butterfly, deadsticks).</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">12:30 – 1:30</div>
+        <div class="title">Splicing Workshop</div>
+        <div class="speaker">Capts. Billy Shouldice & Dylan Hunt</div>
+        <div class="desc">Learn to splice mono into dacron/hollowcore braided line with a needle. Spool your own topshots.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">12:00 – 1:00</div>
+        <div class="title">Strip Baits — Rigging for Swords</div>
+        <div class="speaker">Capt. Tommy Howd</div>
+        <div class="desc">Rig eels, squid tentacles & belly strips for day/night swordfish applications.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1:30 -->
+  <div class="grid-row">
+    <div class="cell time-cell">1:30p</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">1:30 – 2:30</div>
+        <div class="title">Shy Fish in the Crowd <span class="new-tag">New</span></div>
+        <div class="speaker">Capts. Taylor & Bryan Sears</div>
+        <div class="desc">Get the bluefin bite in high-traffic areas (Maine to Chatham). Where to set up based on bottom, bait & tide.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">1:30 – 2:30</div>
+        <div class="title">Getting in the Game <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Kyle Douton</div>
+        <div class="desc">Perfect for newcomers: trolling tools, tackle & techniques to start catching. Covers trolling spreads, bait-rigging, and outfitting your boat.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">2:00 – 3:00</div>
+        <div class="title">Throwing a Cast Net (Class 1 of 4)</div>
+        <div class="speaker">Capts. John & Jason Bunar</div>
+        <div class="desc">Hands-on — catch your own live bait. First come first served. Meet at 2pm sharp.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">2:00 – 3:00</div>
+        <div class="title">Wind On Leaders <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Tommy Howd</div>
+        <div class="desc">Build a wind-on leader for marlin & swordfish step by step.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">1:30 – 2:30</div>
+        <div class="title">Rig A Trolling Mackerel</div>
+        <div class="speaker">Capt. Damon Sacco</div>
+        <div class="desc">Step by step: hydro-gut, remove backbone, place hook & weight, sew it up. Great for bigeye & bluefin.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lunch -->
+  <div class="grid-row">
+    <div class="cell time-cell">2:30p</div>
+    <div class="cell event-lunch" style="grid-column: span 5; text-align:center;">🍽️ COMPLIMENTARY LUNCH BUFFET — 2:30 – 3:30 PM</div>
+  </div>
+
+  <!-- 3:00/3:30 -->
+  <div class="grid-row">
+    <div class="cell time-cell">3:00p</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">3:00 – 4:30 (90 min)</div>
+        <div class="title">Get the Edge <span class="new-tag">New</span></div>
+        <div class="speaker">Capts. Decabia & Braun + John Anderson (Garmin)</div>
+        <div class="desc">New innovations & tackle redefining offshore fishing. Includes in-depth fish finder tuning. 90 min session.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">3:30 – 4:30</div>
+        <div class="title">Jigging for Chatham Giants</div>
+        <div class="speaker">Capt. Matt Perachio</div>
+        <div class="desc">Jigging tactics for big bluefin — improved tackle, terminal gear & connections. ★ Connections workshop follows at 4:30 in WS Room 2.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">3:30 – 4:30</div>
+        <div class="title">Throwing a Cast Net (Class 2 of 4)</div>
+        <div class="speaker">Capts. John & Jason Bunar</div>
+        <div class="desc">Hands-on. Meet at 3:30 sharp.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">3:30 – 4:30</div>
+        <div class="title">Power Assist Reels <span class="new-tag">New</span></div>
+        <div class="speaker">Capts. Kyle Douton & Tommy Howd</div>
+        <div class="desc">Best electric reel options for kite fishing, dredge fishing & deep dropping.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">3:30 – 4:30</div>
+        <div class="title">Ballyhoo Rigging Workshop</div>
+        <div class="speaker">Capts. Shouldice & Hunt</div>
+        <div class="desc">Rig trolling ballyhoo for all species, including circle hook setup for white marlin.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5:00 -->
+  <div class="grid-row">
+    <div class="cell time-cell">5:00p</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">5:00 – 6:00</div>
+        <div class="title">Trolling Swimming Plugs/Hard Baits <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Jack Sprengel (Shimano)</div>
+        <div class="desc">New swimming hard baits revolutionizing the trolling game — bluewater canyons to bluefin inshore.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">5:00 – 6:00</div>
+        <div class="title">Night Moves — Swordfishing</div>
+        <div class="speaker">Capt. Tommy Howd</div>
+        <div class="desc">Set up your vessel for night swordfishing: tackle, drift, baits, lights & positioning.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">5:00 – 6:00</div>
+        <div class="title">Tuna Casting & Jigging</div>
+        <div class="speaker">Capt. Matt Perachio</div>
+        <div class="desc">Rig up against big fish with the right rods. Jigs, assist hooks, leader & connections for giant tuna.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">5:00 – 6:00</div>
+        <div class="title">Connections Workshop (incl. FG Knot)</div>
+        <div class="speaker">Capt. Kevin Albohn</div>
+        <div class="desc">Hands-on: attach mono to braided line. A must if you don't already know how to splice and tie.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">5:00 – 6:00</div>
+        <div class="title">Stick Bait Workshop (Class 1 of 2)</div>
+        <div class="speaker">Capts. Bryan & Taylor Sears</div>
+        <div class="desc">Rig a stick bait from start to finish — mackerel, pogie, or herring.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5:00 Rigging Studio Special -->
+  <div class="grid-row">
+    <div class="cell time-cell" style="min-height:40px;"></div>
+    <div class="cell empty-cell" style="min-height:40px;"></div>
+    <div class="cell empty-cell" style="min-height:40px;"></div>
+    <div class="cell" style="min-height:40px; grid-column: span 2;">
+      <div class="session s-ws1" style="border-left-color:var(--workshop1);">
+        <div class="track-label">Rigging Studio (adj. to Workshops)</div>
+        <div class="time-badge">5:00 – 6:30</div>
+        <div class="title">Choosing The Right Rods</div>
+        <div class="speaker">Capt. Kyle Douton (J&B) & Zack Richardson</div>
+        <div class="desc">Learn rod selection for big tuna battle. Test how much heat you can exert on a rod. Hands-on experience.</div>
+      </div>
+    </div>
+    <div class="cell empty-cell" style="min-height:40px;"></div>
+  </div>
+
+  <!-- Raffle -->
+  <div class="grid-row">
+    <div class="cell time-cell">6:30p</div>
+    <div class="cell event-raffle" style="grid-column: span 5; text-align:center;">🎟️ RAFFLE DRAWINGS — 6:30 PM (Main Room)</div>
+  </div>
+
+</div>
+</div>
+
+<!-- ======================== SUNDAY ======================== -->
+<div class="day-panel" id="panel-sun">
+<div class="schedule-grid" style="grid-template-columns: 110px 1fr 1fr 1fr 1fr 1fr;">
+
+  <div class="grid-header">
+    <div class="col-header time-col">Time</div>
+    <div class="col-header main-col">Main Room</div>
+    <div class="col-header ball-col">Ballroom 2</div>
+    <div class="col-header ws1-col">Workshop 1</div>
+    <div class="col-header ws2-col">Workshop 2</div>
+    <div class="col-header bait-col">Bait Rigging</div>
+  </div>
+
+  <!-- 8:00 raffle -->
+  <div class="grid-row">
+    <div class="cell time-cell">8:00a</div>
+    <div class="cell event-raffle" style="grid-column: span 5; text-align:center;">🎟️ RAFFLE DRAWINGS — 8:00 AM (Main Room)</div>
+  </div>
+
+  <!-- 8:30 -->
+  <div class="grid-row">
+    <div class="cell time-cell">8:30a</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">8:30 – 9:30</div>
+        <div class="title">Slow Pitch Jigs & Plastics <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Jorge Polo</div>
+        <div class="desc">Slow pitch jigging for bluefin, bigeye & yellowfin. Adding SWYMY Tails to jigs.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">8:30 – 9:30</div>
+        <div class="title">Daytiming For Swords</div>
+        <div class="speaker">Capt. Tommy Howd</div>
+        <div class="desc">Deep drop game for swordfish & tuna during daytime hours. ★ Deep Drop Workshop follows at 10am in WS1.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">8:30 – 9:30</div>
+        <div class="title">Leader Workshop <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Matt Perachio</div>
+        <div class="desc">Fluorocarbon vs mono, PE vs diameter vs pound test, leader length & connections. A must for casting/jigging.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">8:30 – 9:30</div>
+        <div class="title">Crimping Correctly</div>
+        <div class="speaker">Capt. Dylan Hunt</div>
+        <div class="desc">Hand swags, crimp types & when to incorporate chafe gear. A must for tuna fishing.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">8:30 – 9:30</div>
+        <div class="title">Live Bait Rigging — Trolling, Kites & Drifting</div>
+        <div class="speaker">Capt. Billy Shouldice</div>
+        <div class="desc">Bridle mackerel, bluefish, whiting, herring & pogies for best presentation with circle hooks.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10:00 -->
+  <div class="grid-row">
+    <div class="cell time-cell">10:00a</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">10:00 – 11:00</div>
+        <div class="title">Coxes Ledge <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Kevin Albohn</div>
+        <div class="desc">Jigging, trolling, casting & bait-fishing the nutrient-rich area south of Cape & RI all season long.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">10:00 – 11:00</div>
+        <div class="title">Davy & Goliath — Small Boat Giants <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. John Bunar</div>
+        <div class="desc">Giant bluefin from a center console. Effective drifting techniques from Cape Cod Bay & Stellwagen.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">10:00 – 11:00</div>
+        <div class="title">Deep Dropping Workshop</div>
+        <div class="speaker">Capt. Tommy Howd</div>
+        <div class="desc">Hands-on: reels, rods, terminal gear & tackle for the deep drop game. Great for anyone considering the investment.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">10:00 – 11:00</div>
+        <div class="title">The Tank Test Challenge</div>
+        <div class="speaker">Capts. Perachio & Hunt</div>
+        <div class="desc">Lines & leaders tested in a tank for stretch, abrasion & breaking strength. Varivas raffle prize.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">10:00 – 11:00</div>
+        <div class="title">Hiding the Hook</div>
+        <div class="speaker">Capts. Sacco & Decabia</div>
+        <div class="desc">Stealthy hook baits for chunking — butterfish, mackerel, herring & sardines with weight/floatation.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11:30 -->
+  <div class="grid-row">
+    <div class="cell time-cell">11:30a</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">11:30 – 12:30</div>
+        <div class="title">Bigeye Secrets — Worm vs Hoo <span class="new-tag">New</span></div>
+        <div class="speaker">Capts. Decabia & Soriente (Joe Shute)</div>
+        <div class="desc">Skirted rubber tails vs natural bait trolling. Deadly canyon tactics for bigeye tuna.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">11:30 – 12:30</div>
+        <div class="title">Get Fluked — Nantucket Shoals <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Jimmy "The Greek"</div>
+        <div class="desc">Finding bait spots, tell-tale signs, and tackle/techniques for one of the best fluke fisheries in the world.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">11:30 – 12:30</div>
+        <div class="title">Throwing a Cast Net (Class 3 of 4)</div>
+        <div class="speaker">Capts. John & Jason Bunar</div>
+        <div class="desc">Hands-on. Meet at 11:30 sharp.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">11:30 – 12:30</div>
+        <div class="title">Knot Wars</div>
+        <div class="speaker">Capts. Perachio & Hunt</div>
+        <div class="desc">Tie 5 knots (Improved Clinch, Uni, Palomar, San Diego Jam, Trilene) then see which breaks first!</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">11:30 – 12:30</div>
+        <div class="title">Stick Bait Workshop (Class 2 of 2)</div>
+        <div class="speaker">Capts. Bryan & Taylor Sears</div>
+        <div class="desc">Rig a stick bait — mackerel, pogie, or herring — start to finish.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lunch -->
+  <div class="grid-row">
+    <div class="cell time-cell">12:30p</div>
+    <div class="cell event-lunch" style="grid-column: span 5; text-align:center;">🍽️ COMPLIMENTARY LUNCH BUFFET — 12:30 – 1:30 PM</div>
+  </div>
+
+  <!-- 1:15 raffle -->
+  <div class="grid-row">
+    <div class="cell time-cell">1:15p</div>
+    <div class="cell event-raffle" style="grid-column: span 5; text-align:center;">🎟️ RAFFLE DRAWINGS — 1:15 PM (Main Room)</div>
+  </div>
+
+  <!-- 1:30/2:00 -->
+  <div class="grid-row">
+    <div class="cell time-cell">2:00p</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">2:00 – 3:00</div>
+        <div class="title">Advanced Canyon Trolling <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Damon Sacco</div>
+        <div class="desc">Latest trolling tricks for bigeye & marlin. Adapt your spread to the environment, with dredge & teaser systems.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">1:30 – 2:30</div>
+        <div class="title">Seek and Destroy — Finding Tuna</div>
+        <div class="speaker">Capt. Matt Perachio</div>
+        <div class="desc">Stellwagen to Regal Sword. Read the ocean, understand birds, know the bait, and stay on the fish.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">2:00 – 3:00</div>
+        <div class="title">Throwing a Cast Net (Class 4 of 4)</div>
+        <div class="speaker">Capts. John & Jason Bunar</div>
+        <div class="desc">Final class. Meet at 2pm sharp.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">1:30 – 2:30</div>
+        <div class="title">Spreaderbar Workshop <span class="new-tag">New</span></div>
+        <div class="speaker">Capts. Decabia & Braun</div>
+        <div class="desc">Maintain your spreader bars and build/fix your stingers.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">1:30 – 2:30</div>
+        <div class="title">Squid Games — Rigging for Tuna & Swords</div>
+        <div class="speaker">Capt. Tommy Howd</div>
+        <div class="desc">Prepare, stitch & present natural squid baits for day/night swordfish and tuna.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3:00/3:30 -->
+  <div class="grid-row">
+    <div class="cell time-cell">3:00p</div>
+    <div class="cell">
+      <div class="session s-main">
+        <div class="track-label">Main Room</div>
+        <div class="time-badge">3:30 – 4:30</div>
+        <div class="title">Why Can't We Keep More Fish</div>
+        <div class="speaker">Dr. Walter Golet</div>
+        <div class="desc">Latest ICCAT assessments, western quota increase details & cutting-edge genetic biomass analysis.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ball">
+        <div class="track-label">Ballroom 2</div>
+        <div class="time-badge">3:00 – 4:00</div>
+        <div class="title">Trolling the Canyons</div>
+        <div class="speaker">Capt. Billy Shouldice</div>
+        <div class="desc">Latest methods for the northeast canyons — multi-species trolling spreads & strategies.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws1">
+        <div class="track-label">Workshop 1</div>
+        <div class="time-badge">3:30 – 4:30</div>
+        <div class="title">Hooks & Split-rings Workshop</div>
+        <div class="speaker">Capt. Matt Perachio</div>
+        <div class="desc">Choose & attach hooks to jigs, stick baits & poppers. Change hooks correctly to save money & stay connected.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-ws2">
+        <div class="track-label">Workshop 2</div>
+        <div class="time-badge">3:00 – 4:00</div>
+        <div class="title">Fluke & Sabi Rigging <span class="new-tag">New</span></div>
+        <div class="speaker">Capt. Jimmy "The Greek"</div>
+        <div class="desc">Build fluke rigs & sabiki rigs, including adding bait for herring on the bottom.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="session s-bait">
+        <div class="track-label">Bait Rigging</div>
+        <div class="time-badge">3:00 – 4:00</div>
+        <div class="title">Prep A Proper Bait Tray</div>
+        <div class="speaker">Capt. Dylan Hunt</div>
+        <div class="desc">Prepare & store ballyhoo for durability. Quick 30-minute demo.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final raffle -->
+  <div class="grid-row">
+    <div class="cell time-cell">4:45p</div>
+    <div class="cell event-raffle" style="grid-column: span 5; text-align:center;">🎟️ FINAL RAFFLE DRAWINGS — 4:45 PM (Main Room) • Over $15,000 in Prizes!</div>
+  </div>
+
+</div>
+</div>
+
+<div class="expand-hint" style="padding-bottom:40px;">📋 All session details shown — scroll to browse</div>
+
+<script>
+function switchDay(day) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.day-panel').forEach(p => p.classList.remove('active'));
+  if (day === 'sat') {
+    document.querySelectorAll('.tab')[0].classList.add('active');
+    document.getElementById('panel-sat').classList.add('active');
+  } else {
+    document.querySelectorAll('.tab')[1].classList.add('active');
+    document.getElementById('panel-sun').classList.add('active');
+  }
+}
+</script>
+</body>
+</html>
